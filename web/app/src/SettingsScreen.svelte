@@ -1,13 +1,14 @@
 <script>
   // SettingsScreen.kt: Video, Link status, About. Changes apply and save at once.
   import Sheet from './widgets/Sheet.svelte';
+  import VideoOutput from './VideoOutput.svelte';
   import Toggle from './widgets/Toggle.svelte';
   import Segmented from './widgets/Segmented.svelte';
   import Button from './widgets/Button.svelte';
   import Icon from './widgets/Icon.svelte';
   import { AppState } from './lib/signal.js';
   import { analogRateLabel } from './lib/prefs.js';
-  let { app, debug = false, onback } = $props();
+  let { app, whip, debug = false, onback } = $props();
 
   let page = $state(0);
   let dev = $state(false);
@@ -56,6 +57,7 @@
           label="Analog rate" onselect={(i) => app.setPref('analogRate', rates[i])} /></div>
       </div>
       <p class="sub foot">If the readout shows dropped frames, turn these off first.</p>
+      <VideoOutput config={whip} />
     {:else if page === 1}
       <h2>Link status</h2><p class="sub">Channel · frequency, signal A and B, FPS and latency.</p>
       <div class="row">

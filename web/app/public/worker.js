@@ -12,6 +12,11 @@ const handle = (m) => {
     const p = mod.stringToNewUTF8(m.text);
     mod._kp_cmd(p);
     mod._free(p);
+  } else if (m.t === 'output') {
+    video.output = m.enabled;
+    if (!m.enabled) video.scaler = null;
+  } else if (m.t === 'consumed') {
+    video.busy = false;
   } else if (m.t === 'canvas') {
     video.canvas = m.canvas;
     video.ctx = m.canvas.getContext('2d', { alpha: false, desynchronized: true });
@@ -22,6 +27,24 @@ const handle = (m) => {
 // acked with how long it took from the decoder (Radio::note_display). The heap is shared memory, which ImageData
 // cannot wrap: one copy into an ImageData kept per frame size.
 const video = { canvas: null, ctx: null, img: null, n: 0, ms: 0, since: 0 };
+// Correct non-square PAL/NTSC pixels before sending. Never queue frames behind a slow consumer.
+function publish() {
+  if (!video.output || video.busy) return;
+  try {
+    const height = video.canvas.height > 520 ? 576 : 480;
+    const width = height * 4 / 3;
+    if (video.scaler?.canvas.height !== height)
+      video.scaler = new OffscreenCanvas(width, height).getContext('2d', { alpha: false });
+    video.scaler.drawImage(video.canvas, 0, 0, width, height);
+    const frame = new VideoFrame(video.scaler.canvas, { timestamp: Math.round(performance.now() * 1000) });
+    self.postMessage({ t: 'output', frame }, [frame]);
+    video.busy = true;
+  } catch {
+    video.output = false;
+    self.postMessage({ t: 'output' });
+  }
+}
+
 function onFrame(p, w, h, ts) {
   let shown = 0;
   try {
@@ -33,6 +56,7 @@ function onFrame(p, w, h, ts) {
       if (!video.img || video.img.width !== w || video.img.height !== h) video.img = new ImageData(w, h);
       video.img.data.set(bulk.M.HEAPU8.subarray(p, p + w * h * 4));
       video.ctx.putImageData(video.img, 0, 0);
+      if (video.output) publish();
       shown = Math.max(Date.now() - ts, 0.01);
       video.n++;
       video.ms += shown;

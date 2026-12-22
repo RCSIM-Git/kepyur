@@ -14,6 +14,7 @@ export function createRadio(worker, { timeoutMs = 15000, readyMs = 30000 } = {})
 
   worker.onmessage = ({ data: m }) => {
     if (m.t === 'painted') fire('painted', m);
+    else if (m.t === 'output') fire('output', m.frame);
     else if (m.t === 'ev') {
       const e = typeof m.json === 'string' ? JSON.parse(m.json) : m.json;
       if (e.ev === 'reply') {
