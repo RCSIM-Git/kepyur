@@ -36,6 +36,8 @@
   const radio = createRadio(worker);
   const app = createApp({ radio, usb, prefs: makePrefs(browserStorage()) });
   globalThis.kpApp = app; // the console and the headless checks
+  // Session only. Keep the token out of the public app state, preferences and reports.
+  const whip = $state({ enabled: false, url: 'http://127.0.0.1:8889/kepyur/whip', token: '', reconnect: true, status: 'off' });
 
   let guide = $state(false);
   let tune = $state(false);
@@ -91,7 +93,7 @@
 <svelte:window onkeydown={keydown} onpointermove={wake} bind:innerWidth={winW} />
 <svelte:document onfullscreenchange={() => (fs = !!document.fullscreenElement)} />
 
-<Stage {app} onpointer={pictureDown} />
+<Stage {app} {whip} onpointer={pictureDown} />
 {#if running && !app.panelShown}
   <Controls bind:this={controls} {app} ontune={() => { controls?.hide(); app.panelShown = true; }} onsettings={() => (settings = true)} />
 {/if}
@@ -107,7 +109,7 @@
   <TuneScreen channels={app.channels} recent={app.recent} current={app.watched}
     ontune={(t) => { tune = false; app.pick(t); }} onback={() => { tune = false; app.panelShown = true; }} />
 {/if}
-{#if settings && running}<SettingsScreen {app} debug={DEBUG} onback={() => (settings = false)} />{/if}
+{#if settings && running}<SettingsScreen {app} {whip} debug={DEBUG} onback={() => (settings = false)} />{/if}
 {#if showCard}<StatusCard {app} {mode} onguide={() => (guide = true)} />{/if}
 {#if guide}<DriverGuide onback={() => (guide = false)} />{/if}
 {#if DEBUG}<Debug {app} />{/if}

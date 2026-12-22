@@ -11,8 +11,9 @@
   import Button from '../widgets/Button.svelte';
   import { placeReadout, Placement } from '../lib/readout.js';
   import { AppState } from '../lib/signal.js';
+  import { startWhip } from '../lib/whip.js';
 
-  let { app, onpointer = () => {} } = $props();
+  let { app, whip, onpointer = () => {} } = $props();
   let w = $state(0), h = $state(0);
   let canvas;
   let readoutH = $state(0);
@@ -22,6 +23,42 @@
   const letterbox = $derived((w - pw) / 2);
   const placement = $derived(placeReadout(app.settings.readoutPos, letterbox));
   const running = $derived(app.state === AppState.RUNNING || app.unplugged);
+  const live = $derived(app.state === AppState.RUNNING && app.status?.mode === 'watch' && app.status.watch?.locked);
+  $effect(() => {
+    const config = whip;
+    if (!config.enabled || !live) {
+      config.status = config.enabled ? 'waiting' : 'off';
+      return;
+    }
+    const { url, token, reconnect } = config;
+    let active = true, track, writer, stop;
+    const failed = () => {
+      if (active) {
+        config.status = 'failed';
+        app.output(null);
+        stop?.();
+      }
+    };
+    try {
+      track = new MediaStreamTrackGenerator({ kind: 'video' });
+      writer = track.writable.getWriter();
+      stop = startWhip({ track, url, token, reconnect, onStatus: (state) => {
+        config.status = state;
+        if (state === 'failed') failed();
+      } });
+      app.output(async frame => {
+        if (!frame) return failed();
+        try { await writer.write(frame); } catch { failed(); }
+      });
+    } catch { failed(); }
+    return () => {
+      active = false;
+      app.output(null);
+      stop?.();
+      writer?.abort().catch(() => {});
+      track?.stop();
+    };
+  });
   const showReadout = $derived(running && app.settings.readout && !app.panelShown && app.video != null);
   $effect(() => { app.letterbox = letterbox; app.placement = placement; });
 

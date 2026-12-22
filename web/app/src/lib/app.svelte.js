@@ -25,7 +25,20 @@ export function createApp({ radio, usb, prefs, now = () => performance.now() }) 
   let lastStatusAt = 0; // the radio's status comes every 250 ms; silence means the receiver stopped
   let lastRunning = null; // the last status while running: replayed while unplugged mid-flight (the radio is closed)
 
+  let output;
+  radio.on('output', async (frame) => {
+    try {
+      await output?.(frame);
+    } finally {
+      frame?.close();
+      radio.post({ t: 'consumed' });
+    }
+  });
   const app = $state({
+    output: (sink) => {
+      output = sink;
+      radio.post({ t: 'output', enabled: !!sink });
+    },
     state: AppState.NO_ADAPTER,
     errorTitle: '', errorBody: '', errorDetail: '', driverHint: false,
     status: null, // parsed (status.js), the last one
